@@ -19,6 +19,7 @@ const DEFAULTS = {
     {name:"Comunicado Cancelamentos",resp:"",prazo:"",status:"pendente",obs:"",entregue_por:"",entregue_em:""},
     {name:"Relatório de MIEL (mensal contabilidade)",resp:"",prazo:"",status:"pendente",obs:"",entregue_por:"",entregue_em:""},
     {name:"Divulgação da Receita Bruta",resp:"",prazo:"",status:"pendente",obs:"",entregue_por:"",entregue_em:""},
+    {name:"ND reclassificação UNEM para SI (Camaçari vs Belo Horizonte)",resp:"",prazo:"",status:"pendente",obs:"",entregue_por:"",entregue_em:""},
   ],
   priner_locacao: [
     {name:"Emissão de NFS-e (Rental vs Semep)",resp:"",prazo:"",status:"pendente",obs:"",entregue_por:"",entregue_em:""},
@@ -64,6 +65,17 @@ const DEFAULTS = {
 
 const VALID = Object.keys(DEFAULTS);
 
+// Se o Redis tiver menos tarefas que o DEFAULTS (tarefas novas adicionadas ao final),
+// anexa as que faltam sem alterar status/entregas já salvos.
+function completar(data, coligada) {
+  const padrao = DEFAULTS[coligada];
+  if (!Array.isArray(data)) return JSON.parse(JSON.stringify(padrao));
+  if (data.length < padrao.length) {
+    return [...data, ...JSON.parse(JSON.stringify(padrao.slice(data.length)))];
+  }
+  return data;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -98,12 +110,12 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     const data = await redis.get(key);
-    return res.json(data || DEFAULTS[coligada]);
+    return res.json(completar(data, coligada));
   }
 
   if (req.method === 'POST') {
     const { index, fields } = req.body;
-    let data = await redis.get(key) || JSON.parse(JSON.stringify(DEFAULTS[coligada]));
+    let data = completar(await redis.get(key), coligada);
     if (index >= 0 && index < data.length && fields) {
       Object.assign(data[index], fields);
     }
